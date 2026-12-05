@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f7a4a">
+<title>Vườn Nhỏ · Little Garden</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1 data-i18n="app.title">Vườn Nhỏ</h1>
+      <p data-i18n="app.sub">Mỗi việc nhỏ bạn làm, vườn đều nhớ giúp.</p>
+    </div>
+    <div class="top-btns">
+      <button class="icon-btn" id="btnLang" aria-label="Language">VI</button>
+      <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="garden" class="on" data-i18n="nav.garden">Khu vườn</button>
+    <button role="tab" data-view="journal" data-i18n="nav.journal">Sổ vườn</button>
+    <button role="tab" data-view="review" data-i18n="nav.review">Nhìn lại</button>
+  </nav>
+
+  <main>
+    <!-- KHU VƯỜN -->
+    <section id="view-garden" class="view on">
+      <p id="greeting" class="greeting"></p>
+      <div class="scene"><svg id="garden" viewBox="0 0 720 470" role="img" aria-label="Khu vườn"></svg></div>
+      <p id="total" class="total"></p>
+
+      <div id="plantInfo" class="card plant-info" hidden></div>
+
+      <div class="chips" id="chips"></div>
+
+      <button class="primary" id="btnAdd" data-i18n="btn.add">Ghi nhận hôm nay</button>
+      <button class="link" id="btnHeavy" data-i18n="btn.heavy">Hôm nay mình thấy nặng nề</button>
+
+      <div id="recall" class="card recall" hidden></div>
+    </section>
+
+    <!-- SỔ VƯỜN -->
+    <section id="view-journal" class="view">
+      <div id="journalList"></div>
+    </section>
+
+    <!-- NHÌN LẠI -->
+    <section id="view-review" class="view">
+      <div class="seg" id="seg">
+        <button data-p="7" data-i18n="rv.p7">7 ngày</button>
+        <button data-p="30" class="on" data-i18n="rv.p30">30 ngày</button>
+        <button data-p="365" data-i18n="rv.p365">Năm nay</button>
+      </div>
+      <div id="reviewBody"></div>
+    </section>
+  </main>
+
+  <footer class="foot" data-i18n="foot">Dữ liệu chỉ nằm trên máy bạn, không gửi đi đâu.</footer>
+</div>
+
+<!-- Ghi nhận -->
+<dialog id="dlgAdd" class="sheet">
+  <form method="dialog" id="addForm">
+    <h2 data-i18n="add.title">Hôm nay có điều gì đáng nhớ?</h2>
+    <div class="cat-grid" id="catGrid"></div>
+    <input id="note" type="text" maxlength="160" autocomplete="off" data-i18n-ph="add.note" placeholder="Thêm một dòng nếu bạn muốn (không bắt buộc)">
+    <div class="when" id="when">
+      <button type="button" data-d="0" class="on" data-i18n="add.today">Hôm nay</button>
+      <button type="button" data-d="1" data-i18n="add.yesterday">Hôm qua</button>
+    </div>
+    <div class="row">
+      <button type="button" class="ghost" id="addCancel" data-i18n="add.cancel">Để sau</button>
+      <button type="submit" class="primary small" id="addSave" disabled data-i18n="add.save">Gieo vào vườn</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Lời đáp -->
+<dialog id="dlgReply" class="sheet center">
+  <div class="reply-ico" id="replyIco">🌱</div>
+  <p class="reply-msg" id="replyMsg"></p>
+  <p class="reply-mile" id="replyMile"></p>
+  <button class="primary small" id="replyOk" data-i18n="reply.ok">Xem vườn</button>
+</dialog>
+
+<!-- Ngày nặng nề -->
+<dialog id="dlgHeavy" class="sheet center">
+  <h2 data-i18n="heavy.title">Ngày nặng nề cũng là một ngày bạn đã đi qua.</h2>
+  <p id="heavyBody" class="reply-msg"></p>
+  <div id="heavyRecall" class="recall-text"></div>
+  <div class="row">
+    <button class="ghost" id="heavyClose" data-i18n="heavy.close">Đóng</button>
+    <button class="primary small" id="heavyAdd" data-i18n="heavy.add">Ghi lại: hôm nay mình vẫn có mặt</button>
+  </div>
+</dialog>
+
+<!-- Cài đặt -->
+<dialog id="dlgSettings" class="sheet">
+  <h2 data-i18n="set.title">Cài đặt</h2>
+  <p class="muted" data-i18n="set.privacy">Mọi thứ nằm trong trình duyệt trên máy này. Hãy sao lưu thỉnh thoảng để không mất vườn khi đổi máy.</p>
+  <div class="col">
+    <button class="ghost wide" id="btnExport" data-i18n="set.export">Sao lưu (tải file)</button>
+    <button class="ghost wide" id="btnImport" data-i18n="set.import">Khôi phục từ file</button>
+    <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    <button class="ghost wide danger" id="btnReset" data-i18n="set.reset">Xoá toàn bộ vườn</button>
+  </div>
+  <p id="setMsg" class="muted"></p>
+  <div class="row"><button class="primary small" id="setClose" data-i18n="set.close">Xong</button></div>
+</dialog>
+
+<script src="garden.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
