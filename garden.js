@@ -149,43 +149,47 @@
 
   const SPECIES = { thanks: flowers, help: fruitTree, calm: bamboo, move: oak, hard: pine, self: lavender, ordinary: grass };
 
-  // vị trí từng ô đất: hàng sau (to, nhỏ hơn một chút), hàng trước
-  const PLOTS = {
-    move: { x: 150, y: 292, s: 0.85 },
-    hard: { x: 360, y: 288, s: 0.85 },
-    help: { x: 570, y: 292, s: 0.85 },
-    thanks: { x: 85, y: 398, s: 1 },
-    self: { x: 265, y: 404, s: 1 },
-    ordinary: { x: 455, y: 404, s: 1 },
-    calm: { x: 640, y: 396, s: 1 }
-  };
-  const ORDER = ['move', 'hard', 'help', 'thanks', 'self', 'ordinary', 'calm'];
+  /* ---------- bố cục dọc: 4 hàng cây, rộng 400, cao theo màn hình ---------- */
+  const W = 400;
+  const ORDER = ['move', 'help', 'hard', 'thanks', 'calm', 'self', 'ordinary'];
 
-  function plant(cat, n, recent, idx) {
-    const p = PLOTS[cat], g = growth(n), r = rng(1000 + idx * 97 + Math.min(n, 400));
-    const rs = rng(77 + idx);
+  function layout(H) {
+    const gy = Math.round(H * 0.34), top = gy + 46, bot = H - 128;
+    const row = (i) => Math.round(top + ((bot - top) * i) / 3);
+    return {
+      gy,
+      move: { x: 100, y: row(0), s: 0.66 }, help: { x: 300, y: row(0), s: 0.66 },
+      hard: { x: 200, y: row(1), s: 0.8 },
+      thanks: { x: 80, y: row(2), s: 0.92 }, calm: { x: 322, y: row(2), s: 0.92 },
+      self: { x: 140, y: row(3), s: 1 }, ordinary: { x: 288, y: row(3), s: 1 }
+    };
+  }
+
+  function plant(cat, n, recent, idx, p) {
+    const g = growth(n), r = rng(1000 + idx * 97 + Math.min(n, 400)), rs = rng(77 + idx);
     let body;
     if (n <= 0) body = mound();
     else if (n === 1) body = sprout();
     else body = SPECIES[cat](n, g, r);
-    const soil = n > 0 ? `<ellipse cx="0" cy="1" rx="${f(26 + g * 26)}" ry="7" fill="#6e5238" opacity=".4"/>` : '';
+    const soil = n > 0 ? `<ellipse class="soil" cx="0" cy="1" rx="${f(26 + g * 26)}" ry="7" fill="#6e5238" opacity=".4"/>` : '';
     const glow = recent ? '<circle class="glow" cx="0" cy="-60" r="82" fill="url(#glow)"/>' : '';
     const pill = n > 0
-      ? `<g transform="translate(0 17)"><rect x="-13" y="-8" width="26" height="15" rx="7.5" fill="#fffdf4" opacity=".85"/><text x="0" y="3" text-anchor="middle" font-size="10" font-weight="700" fill="#4a5a42">${n}</text></g>` : '';
+      ? `<g transform="translate(0 17)"><rect x="-13" y="-8" width="26" height="15" rx="7.5" fill="#fffdf4" opacity=".88"/><text x="0" y="3" text-anchor="middle" font-size="10" font-weight="700" fill="#4a5a42">${n}</text></g>` : '';
     const sway = (2.6 + rs() * 2).toFixed(1), delay = (-rs() * 5).toFixed(1);
+    const hh = 46 + g * 160, hw = 38 + g * 30;
     return `<g class="plot" data-cat="${cat}" transform="translate(${p.x} ${p.y}) scale(${p.s})">` +
       glow + soil +
       `<g class="plant-in" style="animation-duration:${sway}s;animation-delay:${delay}s">${body}</g>` +
       pill +
-      '<rect class="hit" x="-62" y="-215" width="124" height="235" fill="transparent"/></g>';
+      `<rect class="hit" x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh + 24}" fill="transparent"/></g>`;
   }
 
-  function wildflowers(n) {
-    const cnt = Math.min(n, 16), r = rng(4242);
+  function wildflowers(n, gy, H) {
+    const cnt = Math.min(n, 18), r = rng(4242);
     const cols = ['#f2b134', '#f08aa5', '#fff', '#b79ced', '#ff9770'];
-    let s = '<g data-cat="other" class="plot">';
+    let s = '';
     for (let i = 0; i < cnt; i++) {
-      const x = 30 + r() * 660, y = 432 + r() * 24, c = cols[i % cols.length];
+      const x = 16 + r() * (W - 32), y = gy + 24 + r() * (H - 150 - gy), c = cols[i % cols.length];
       s += `<path d="M${f(x)} ${f(y)} l0 -9" stroke="#4c8a48" stroke-width="1.6"/>`;
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * Math.PI * 2;
@@ -193,10 +197,10 @@
       }
       s += `<circle cx="${f(x)}" cy="${f(y - 10)}" r="1.5" fill="#f5c542"/>`;
     }
-    return s + '<rect class="hit" x="0" y="425" width="720" height="45" fill="transparent"/></g>';
+    return s;
   }
 
-  function sky(hour, total) {
+  function sky(H, gy, hour, total) {
     let top, bot, phase;
     if (hour >= 5 && hour < 8) { top = '#f9cdb5'; bot = '#fdf0d6'; phase = 'dawn'; }
     else if (hour >= 8 && hour < 17) { top = '#b7defa'; bot = '#f1f6e2'; phase = 'day'; }
@@ -204,45 +208,49 @@
     else { top = '#1d2a4d'; bot = '#4b5f8e'; phase = 'night'; }
     let s = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient>` +
       '<radialGradient id="glow"><stop offset="0" stop-color="#ffe8a3" stop-opacity=".75"/><stop offset="1" stop-color="#ffe8a3" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="grd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86bd72"/><stop offset="1" stop-color="#6aa25b"/></linearGradient></defs>' +
-      '<rect width="720" height="470" fill="url(#sky)"/>';
+      '<linearGradient id="grd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8cc278"/><stop offset="1" stop-color="#5f9a52"/></linearGradient>' +
+      '<radialGradient id="vg" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#1b2610" stop-opacity="0"/><stop offset="1" stop-color="#1b2610" stop-opacity=".34"/></radialGradient>' +
+      '<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 .25  0 0 0 0 .2  0 0 0 0 .12  0 0 0 1.6 -.55"/></filter></defs>' +
+      `<rect width="${W}" height="${H}" fill="url(#sky)"/>`;
     const r = rng(9);
     if (phase === 'night') {
-      for (let i = 0; i < 40; i++) s += `<circle cx="${f(r() * 720)}" cy="${f(r() * 190)}" r="${f(0.6 + r() * 1.2)}" fill="#fff" opacity="${f(0.4 + r() * 0.6)}"/>`;
-      s += '<circle cx="610" cy="72" r="26" fill="#fdf6d8"/><circle cx="620" cy="66" r="24" fill="#2a3a63"/>';
+      for (let i = 0; i < 46; i++) s += `<circle cx="${f(r() * W)}" cy="${f(r() * (gy - 20))}" r="${f(0.6 + r() * 1.2)}" fill="#fff" opacity="${f(0.4 + r() * 0.6)}"/>`;
+      s += `<circle cx="${W - 76}" cy="${gy - 70}" r="24" fill="#fdf6d8"/><circle cx="${W - 67}" cy="${gy - 76}" r="22" fill="#2a3a63"/>`;
     } else {
       const t = phase === 'day' ? (hour - 8) / 9 : phase === 'dawn' ? (hour - 5) / 6 : 1;
-      const sx = phase === 'dusk' ? 600 : 90 + t * 540;
-      const sy = phase === 'day' ? 150 - Math.sin(t * Math.PI) * 100 : phase === 'dusk' ? 165 : 160;
-      s += `<circle cx="${f(sx)}" cy="${f(sy)}" r="46" fill="#fff6c9" opacity=".4"/><circle cx="${f(sx)}" cy="${f(sy)}" r="26" fill="${phase === 'dusk' ? '#ffb347' : '#ffd95c'}"/>`;
-      s += '<g fill="#fff" opacity=".85"><ellipse cx="140" cy="70" rx="46" ry="12"/><ellipse cx="170" cy="60" rx="30" ry="12"/><ellipse cx="460" cy="110" rx="50" ry="12"/><ellipse cx="490" cy="100" rx="30" ry="11"/></g>';
+      const sx = phase === 'dusk' ? W - 80 : 60 + t * (W - 120);
+      const sy = phase === 'day' ? gy - 40 - Math.sin(t * Math.PI) * (gy - 130) : gy - 36;
+      s += `<circle cx="${f(sx)}" cy="${f(sy)}" r="40" fill="#fff6c9" opacity=".4"/><circle cx="${f(sx)}" cy="${f(sy)}" r="23" fill="${phase === 'dusk' ? '#ffb347' : '#ffd95c'}"/>`;
+      s += `<g fill="#fff" opacity=".85"><ellipse cx="80" cy="${gy - 95}" rx="40" ry="11"/><ellipse cx="106" cy="${gy - 104}" rx="26" ry="11"/><ellipse cx="300" cy="${gy - 70}" rx="44" ry="11"/><ellipse cx="326" cy="${gy - 79}" rx="26" ry="10"/></g>`;
     }
-    s += '<path d="M0 230 Q120 170 260 215 T520 205 T720 215 L720 300 L0 300Z" fill="#a9cf9a" opacity=".9"/>';
-    s += '<path d="M0 255 Q170 215 340 250 T720 245 L720 330 L0 330Z" fill="#94c481"/>';
-    s += '<rect y="262" width="720" height="208" fill="url(#grd)"/>';
-    s += '<path d="M0 262 Q180 248 360 262 T720 258 L720 275 L0 275Z" fill="#7fb069" opacity=".6"/>';
+    s += `<path d="M0 ${gy - 30} Q${W * 0.17} ${gy - 82} ${W * 0.36} ${gy - 40} T${W * 0.72} ${gy - 50} T${W} ${gy - 40} L${W} ${gy + 30} L0 ${gy + 30}Z" fill="#a9cf9a" opacity=".92"/>`;
+    s += `<path d="M0 ${gy - 8} Q${W * 0.24} ${gy - 46} ${W * 0.47} ${gy - 12} T${W} ${gy - 16} L${W} ${gy + 40} L0 ${gy + 40}Z" fill="#94c481"/>`;
+    s += `<rect y="${gy}" width="${W}" height="${H - gy}" fill="url(#grd)"/>`;
+    s += `<path d="M0 ${gy} Q${W * 0.25} ${gy - 12} ${W * 0.5} ${gy} T${W} ${gy - 3} L${W} ${gy + 12} L0 ${gy + 12}Z" fill="#7fb069" opacity=".6"/>`;
     // bướm ban ngày, đom đóm ban đêm; càng nhiều điều ghi, càng đông
-    const life = Math.min(Math.floor(total / 7), 8);
-    const rl = rng(31);
+    const life = Math.min(Math.floor(total / 7), 8), rl = rng(31);
     for (let i = 0; i < life; i++) {
-      const x = 60 + rl() * 600, y = 300 + rl() * 120, d = (-rl() * 8).toFixed(1), dur = (9 + rl() * 6).toFixed(1);
-      if (phase === 'night') s += `<circle class="ff" cx="${f(x)}" cy="${f(y - 60)}" r="2.6" fill="#ffe27a" style="animation-delay:${d}s;animation-duration:${(3 + rl() * 3).toFixed(1)}s"/>`;
-      else s += `<g class="bf" style="animation-delay:${d}s;animation-duration:${dur}s" transform="translate(${f(x)} ${f(y)})"><g class="bw"><path d="M0 0 q-7 -9 -9 -2 q0 6 9 2z M0 0 q7 -9 9 -2 q0 6 -9 2z" fill="${i % 2 ? '#f4a261' : '#e76f91'}"/></g></g>`;
+      const x = 30 + rl() * (W - 120), y = gy + 30 + rl() * (H - 190 - gy), d = (-rl() * 8).toFixed(1), dur = (9 + rl() * 6).toFixed(1);
+      if (phase === 'night') s += `<circle class="ff" cx="${f(x)}" cy="${f(y - 40)}" r="2.6" fill="#ffe27a" style="animation-delay:${d}s;animation-duration:${(3 + rl() * 3).toFixed(1)}s"/>`;
+      else s += `<g transform="translate(${f(x)} ${f(y)})"><g class="bf" style="animation-delay:${d}s;animation-duration:${dur}s"><g class="bw"><path d="M0 0 q-7 -9 -9 -2 q0 6 9 2z M0 0 q7 -9 9 -2 q0 6 -9 2z" fill="${i % 2 ? '#f4a261' : '#e76f91'}"/></g></g></g>`;
     }
     return s;
   }
 
+  // o: { H, counts, recent, hour, total, pop }
   function render(svg, o) {
-    const counts = o.counts || {}, recent = o.recent || {};
-    let s = sky(o.hour, o.total || 0);
-    ORDER.forEach((c, i) => { s += plant(c, counts[c] || 0, !!recent[c], i); });
-    s += wildflowers(counts.other || 0);
+    const H = o.H, L = layout(H), counts = o.counts || {}, recent = o.recent || {};
+    let s = sky(H, L.gy, o.hour, o.total || 0);
+    s += wildflowers(counts.other || 0, L.gy, H);
+    ORDER.forEach((c, i) => { s += plant(c, counts[c] || 0, !!recent[c], i, L[c]); });
+    s += `<rect width="${W}" height="${H}" fill="url(#vg)" pointer-events="none"/>`;
+    s += `<rect width="${W}" height="${H}" filter="url(#grain)" opacity=".16" style="mix-blend-mode:multiply" pointer-events="none"/>`;
     svg.innerHTML = s;
     if (o.pop) {
-      const el = svg.querySelector(`.plot[data-cat="${o.pop}"] .plant-in`) || svg.querySelector(`.plot[data-cat="${o.pop}"]`);
+      const el = svg.querySelector(`.plot[data-cat="${o.pop}"] .plant-in`);
       if (el) { el.classList.add('pop'); el.addEventListener('animationend', (e) => { if (e.animationName === 'pop') el.classList.remove('pop'); }); }
     }
   }
 
-  window.Garden = { render, growth };
+  window.Garden = { render, growth, W };
 })();

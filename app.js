@@ -103,7 +103,7 @@
       move: { nm: 'Vận động', ht: 'Đi bộ, tập luyện, đứng dậy vươn vai', plant: 'Cây sồi', phrase: 'vận động cơ thể', trait: 'sự bền bỉ' },
       hard: { nm: 'Làm việc khó', ht: 'Việc bạn vẫn hay né', plant: 'Cây thông', phrase: 'làm một việc khó', trait: 'lòng can đảm' },
       self: { nm: 'Tử tế với mình', ht: 'Nghỉ ngơi, tha thứ cho mình', plant: 'Luống oải hương', phrase: 'tử tế với chính mình', trait: 'sự dịu dàng với chính mình' },
-      ordinary: { nm: 'Vẫn có mặt', ht: 'Một ngày không có gì to tát', plant: 'Thảm cỏ', phrase: 'vẫn có mặt giữa một ngày bình thường', trait: 'sự kiên trì có mặt mỗi ngày' },
+      ordinary: { nm: 'Vẫn có mặt', ht: 'Một ngày không có gì to tát', plant: 'Thảm cỏ', phrase: 'có mặt giữa một ngày bình thường', trait: 'sự kiên trì có mặt mỗi ngày' },
       other: { nm: 'Điều khác', ht: 'Điều gì cũng được', plant: 'Hoa dại', phrase: 'ghi lại một điều', trait: 'sự để ý đến những điều nhỏ' }
     },
     en: {
@@ -169,10 +169,23 @@
     [60, { vi: 'lâu năm, tán rộng', en: 'old and wide' }]
   ];
 
+  Object.assign(D.vi, {
+    'pk.heavy': 'Hôm nay thấy nặng nề?', 'j.title': 'Sổ vườn', 'rv.title': 'Nhìn lại',
+    'undo': 'Hoàn tác', 'addnote': 'Thêm ghi chú', 'notesave': 'Lưu', 'undone': 'Đã gỡ khỏi vườn.',
+    'hint': 'Chạm hạt giống để chọn việc, hoặc giữ và kéo nó thả vào một cây.',
+    'sub.count': '{n} điều đã được nhớ'
+  });
+  Object.assign(D.en, {
+    'pk.heavy': 'Is today heavy?', 'j.title': 'Journal', 'rv.title': 'Look back',
+    'undo': 'Undo', 'addnote': 'Add a note', 'notesave': 'Save', 'undone': 'Removed from the garden.',
+    'hint': 'Tap the seed to pick what you did, or hold and drag it onto a plant.',
+    'sub.count': '{n} {things} remembered'
+  });
+
   /* ===================== TRẠNG THÁI ===================== */
   let lang = localStorage.getItem(LS_LANG) || ((navigator.language || 'vi').toLowerCase().startsWith('vi') ? 'vi' : 'en');
   let entries = [];
-  let view = 'garden', period = 30, pop = null, lastReply = {}, recallId = null, pickedCat = null, pickedDay = 0;
+  let period = 30, pop = null, lastReply = {}, recallId = null, pickedDay = 0, peekTimer = null, H = 620;
 
   try { const raw = JSON.parse(localStorage.getItem(LS) || '[]'); if (Array.isArray(raw)) entries = raw.filter(valid); } catch (e) { entries = []; }
   function valid(e) { return e && typeof e.id === 'string' && CATS.includes(e.cat) && typeof e.ts === 'number'; }
@@ -193,6 +206,7 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const catText = (c) => CAT[lang][c];
   const locale = () => (lang === 'vi' ? 'vi-VN' : 'en-US');
+  function things(n) { return lang === 'en' ? (n === 1 ? 'thing' : 'things') : ''; }
 
   function ago(ts) {
     const d = dayDiff(ts);
@@ -203,7 +217,6 @@
     if (d < 365) return t('ago.m', { n: Math.floor(d / 30) });
     return t('ago.y', { n: Math.floor(d / 365) });
   }
-  function things(n) { return lang === 'en' ? (n === 1 ? 'thing' : 'things') : ''; }
   function counts() { const c = {}; CATS.forEach((k) => (c[k] = 0)); entries.forEach((e) => c[e.cat]++); return c; }
   function stage(n) { let s = STAGES[0][1]; for (const [m, name] of STAGES) if (n >= m) s = name; return s[lang]; }
 
@@ -215,7 +228,7 @@
     $('#btnLang').textContent = lang === 'vi' ? 'VI' : 'EN';
     $('#garden').setAttribute('aria-label', t('app.title'));
     document.title = lang === 'vi' ? 'Vườn Nhỏ · Little Garden' : 'Little Garden · Vườn Nhỏ';
-    buildCatGrid();
+    $('#pkGrid').innerHTML = CATS.map((k) => `<button class="pk" data-pick="${k}"><span class="ico">${ICON[k]}</span><span>${esc(catText(k).nm)}</span></button>`).join('');
   }
 
   /* ===================== KHU VƯỜN ===================== */
@@ -223,48 +236,65 @@
     const c = counts(), total = entries.length, hour = new Date().getHours();
     const recent = {};
     entries.forEach((e) => { if (Date.now() - e.ts < DAY) recent[e.cat] = true; });
-    Garden.render($('#garden'), { counts: c, recent, hour, total, pop });
+    Garden.render($('#garden'), { H, counts: c, recent, hour, total, pop });
     pop = null;
 
     const todayN = entries.filter((e) => dayDiff(e.ts) === 0).length;
     let g;
     if (!total) g = t('g.empty');
+    else if (total < 3) g = t('hint');
     else if (todayN) g = t('g.today', { n: todayN, things: things(todayN) });
     else if (hour >= 18) g = t('g.evening');
     else g = t('g.idle');
     $('#greeting').textContent = g;
-
-    if (total) {
-      const first = Math.min(...entries.map((e) => e.ts));
-      const d = new Date(first).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
-      $('#total').textContent = t('total', { n: total, d, things: things(total) });
-    } else $('#total').textContent = '';
-
-    $('#chips').innerHTML = CATS.map((k) => `<button class="chip" data-cat="${k}">${ICON[k]} ${esc(catText(k).nm)} <b>${c[k]}</b></button>`).join('');
+    $('#sub').textContent = total ? t('sub.count', { n: total, things: things(total) }) : t('app.sub');
+    $('#btnRecall').hidden = !recallPool().length;
   }
 
-  function showPlant(cat) {
-    const c = counts()[cat], info = catText(cat), box = $('#plantInfo');
-    const mine = entries.filter((e) => e.cat === cat).sort((a, b) => b.ts - a.ts);
-    let h = `<h3>${ICON[cat]} ${esc(info.plant)}</h3>`;
-    if (!c) h += `<p>${esc(t('pi.empty'))}</p>`;
-    else {
-      const first = mine[mine.length - 1], age = dayDiff(first.ts);
-      h += `<p>${esc(t('pi.count', { n: c }))} · ${esc(stage(c))}</p>`;
-      h += `<p>${esc(age > 0 ? t('pi.age', { d: age }) : t('pi.age0'))}</p>`;
-      h += `<p>${esc(t('pi.last', { ago: ago(mine[0].ts) }))}</p>`;
-      const withNote = mine.find((e) => e.note);
-      if (withNote) h += `<p class="quote">“${esc(withNote.note)}”</p>`;
+  function fit() {
+    const r = $('#scene').getBoundingClientRect();
+    if (!r.width) return;
+    const h = Math.max(520, Math.min(900, Math.round((Garden.W * r.height) / r.width)));
+    if (Math.abs(h - H) > 6 || !$('#garden').dataset.fit) {
+      H = h; $('#garden').dataset.fit = 1;
+      $('#garden').setAttribute('viewBox', `0 0 ${Garden.W} ${H}`);
+      renderGarden();
     }
-    h += `<div class="row" style="justify-content:flex-start"><button class="ghost" data-add="${cat}">${esc(t('pi.add'))}</button></div>`;
-    box.innerHTML = h; box.hidden = false;
-    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /* ===================== HỘP NỔI ===================== */
+  function showPeek(html, ms) {
+    closePicker();
+    const p = $('#peek');
+    p.innerHTML = html; p.hidden = false;
+    p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '';
+    clearTimeout(peekTimer);
+    if (ms) peekTimer = setTimeout(hidePeek, ms);
+  }
+  function hidePeek() { $('#peek').hidden = true; clearTimeout(peekTimer); }
+  function openPicker() { hidePeek(); $('#picker').hidden = false; }
+  function closePicker() { $('#picker').hidden = true; }
+  function setDay(d) { pickedDay = d; $$('#when button').forEach((b) => b.classList.toggle('on', +b.dataset.d === d)); }
+
+  function showPlant(cat) {
+    const c = counts()[cat], info = catText(cat);
+    const mine = entries.filter((e) => e.cat === cat).sort((a, b) => b.ts - a.ts);
+    let h = `<div class="pk-h"><span class="pk-ico">${ICON[cat]}</span><p class="pk-msg"><b>${esc(info.plant)}</b>`;
+    if (!c) h += `<br><span class="pk-sub">${esc(t('pi.empty'))}</span>`;
+    else {
+      const age = dayDiff(mine[mine.length - 1].ts);
+      h += `<br><span class="pk-sub">${esc(t('pi.count', { n: c }))} · ${esc(stage(c))}<br>${esc(age > 0 ? t('pi.age', { d: age }) : t('pi.age0'))} ${esc(t('pi.last', { ago: ago(mine[0].ts) }))}.</span>`;
+      const withNote = mine.find((e) => e.note);
+      if (withNote) h += `<br><i>“${esc(withNote.note)}”</i>`;
+    }
+    h += `</p><button class="x" data-peek-close aria-label="Close">×</button></div>`;
+    showPeek(h, 9000);
   }
 
   /* ===================== NHẮC LẠI ===================== */
   function recallText(e) {
     const info = catText(e.cat), later = entries.filter((x) => x.cat === e.cat && x.ts > e.ts).length;
-    const note = e.note ? (lang === 'vi' ? `: “${e.note}”` : `: “${e.note}”`) : '';
+    const note = e.note ? `: “${e.note}”` : '';
     let s = t('rc.main', { ago: cap(ago(e.ts)), phrase: info.phrase, note });
     if (later > 0) s += t('rc.since', { k: later });
     return s;
@@ -273,33 +303,21 @@
     const sod = startOfDay(Date.now());
     const old = entries.filter((e) => e.ts < sod);
     const richer = old.filter((e) => e.note && sod - e.ts > 5 * DAY);
-    return richer.length ? richer : (old.length ? old : []);
+    return richer.length ? richer : old;
   }
   function renderRecall(again) {
-    const box = $('#recall'), pool = recallPool();
-    if (!pool.length) { box.hidden = true; return; }
+    const pool = recallPool();
+    if (!pool.length) return;
     let e = pool.find((x) => x.id === recallId);
     if (!e || again) { const others = pool.filter((x) => x.id !== recallId); e = pick(others.length ? others : pool); recallId = e.id; }
-    box.innerHTML = `<div class="lbl">${esc(t('rc.lbl'))}</div><p>${esc(recallText(e))}</p><button id="recallAgain">${esc(t('rc.again'))}</button>`;
-    box.hidden = false;
+    $('#recallText').textContent = recallText(e);
   }
 
   /* ===================== GHI NHẬN ===================== */
-  function buildCatGrid() {
-    $('#catGrid').innerHTML = CATS.map((k) => `<button type="button" class="cat${pickedCat === k ? ' on' : ''}" data-cat="${k}"><span class="ico">${ICON[k]}</span><span><span class="nm">${esc(catText(k).nm)}</span><br><span class="ht">${esc(catText(k).ht)}</span></span></button>`).join('');
-  }
-  function openAdd(cat) {
-    pickedCat = cat || null; pickedDay = 0;
-    $('#note').value = '';
-    $$('#when button').forEach((b) => b.classList.toggle('on', b.dataset.d === '0'));
-    buildCatGrid(); $('#addSave').disabled = !pickedCat;
-    $('#dlgAdd').showModal();
-    if (pickedCat) setTimeout(() => $('#note').focus(), 50);
-  }
   function addEntry(cat, note, daysAgo) {
     const ts = Date.now() - (daysAgo || 0) * DAY;
-    entries.push({ id: ts.toString(36) + Math.random().toString(36).slice(2, 6), ts, cat, note: (note || '').trim() });
-    save();
+    const entry = { id: ts.toString(36) + Math.random().toString(36).slice(2, 6), ts, cat, note: (note || '').trim() };
+    entries.push(entry); save();
     const n = counts()[cat], total = entries.length, info = catText(cat);
     const pool = REPLY[lang][cat];
     let msg; do { msg = pick(pool); } while (pool.length > 1 && msg === lastReply[cat]);
@@ -307,21 +325,21 @@
     const mile = [];
     const mf = MILE[lang][n]; if (mf) mile.push(mf(info.plant));
     const tm = D[lang]['ml.total.' + total]; if (tm) mile.push(tm);
-    pop = cat; recallId = null;
-    renderAll();
-    $('#replyIco').textContent = ICON[cat];
-    $('#replyMsg').textContent = msg;
-    $('#replyMile').textContent = mile.join(' ');
-    $('#dlgReply').showModal();
+    pop = cat; recallId = null; setDay(0);
+    renderGarden();
+    showPeek(
+      `<div class="pk-h"><span class="pk-ico">${ICON[cat]}</span><p class="pk-msg">${esc(msg)}</p><button class="x" data-peek-close aria-label="Close">×</button></div>` +
+      (mile.length ? `<p class="pk-mile">${esc(mile.join(' '))}</p>` : '') +
+      `<div class="pk-act"><button data-act="note" data-id="${entry.id}">${esc(t('addnote'))}</button><button data-act="undo" data-id="${entry.id}">${esc(t('undo'))}</button></div>`,
+      9000);
   }
 
   /* ===================== NGÀY NẶNG NỀ ===================== */
   function openHeavy() {
     const pool = entries.length ? (recallPool().length ? recallPool() : entries.slice()) : [];
     if (pool.length) {
-      const e = pick(pool);
       $('#heavyBody').textContent = t('heavy.body');
-      $('#heavyRecall').textContent = recallText(e);
+      $('#heavyRecall').textContent = recallText(pick(pool));
     } else {
       $('#heavyBody').textContent = t('heavy.none');
       $('#heavyRecall').textContent = '';
@@ -352,9 +370,7 @@
   /* ===================== NHÌN LẠI ===================== */
   function renderReview() {
     const box = $('#reviewBody');
-    let from;
-    if (period === 365) from = new Date(new Date().getFullYear(), 0, 1).getTime();
-    else from = startOfDay(Date.now() - (period - 1) * DAY);
+    const from = period === 365 ? new Date(new Date().getFullYear(), 0, 1).getTime() : startOfDay(Date.now() - (period - 1) * DAY);
     const list = entries.filter((e) => e.ts >= from);
     let h = '';
     if (!list.length) h += `<div class="empty">${esc(t('rv.empty'))}</div>`;
@@ -364,11 +380,10 @@
       const max = Math.max(...Object.values(c)), top = CATS.slice().sort((a, b) => c[b] - c[a])[0];
       const sum = t('rv.sum', { p: t('rv.sum.' + period), n: list.length, d: days, things: things(list.length) });
       h += `<div class="card"><p class="big">${esc(sum)}</p>`;
-      h += CATS.filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a]).map((k) => `<div class="bar"><span class="l">${ICON[k]} ${esc(catText(k).nm)}</span><span class="track"><span class="fill" style="display:block;width:${Math.max(6, (c[k] / max) * 100)}%;background:${COLOR[k]}"></span></span><span class="v">${c[k]}</span></div>`).join('');
+      h += CATS.filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a]).map((k) => `<div class="bar-r"><span class="l">${ICON[k]} ${esc(catText(k).nm)}</span><span class="track"><span class="fill" style="width:${Math.max(6, (c[k] / max) * 100)}%;background:${COLOR[k]}"></span></span><span class="v">${c[k]}</span></div>`).join('');
       h += `</div><div class="card"><p class="big">${esc(t('rv.trait', { t: catText(top).trait }))}</p></div>`;
     }
-    // lưới 12 tuần
-    const today = startOfDay(Date.now()), dow = (new Date(today).getDay() + 6) % 7; // thứ Hai = 0
+    const today = startOfDay(Date.now()), dow = (new Date(today).getDay() + 6) % 7;
     const startGrid = today - dow * DAY - 11 * 7 * DAY, per = {};
     entries.forEach((e) => { const k = startOfDay(e.ts); per[k] = (per[k] || 0) + 1; });
     let cells = '';
@@ -380,57 +395,78 @@
     box.innerHTML = h;
   }
 
-  /* ===================== TỔNG HỢP ===================== */
-  function renderAll() {
-    renderGarden();
-    renderRecall(false);
-    if (view === 'journal') renderJournal();
-    if (view === 'review') renderReview();
+  function renderAll() { renderGarden(); if ($('#dlgJournal').open) renderJournal(); if ($('#dlgReview').open) renderReview(); }
+
+  /* ===================== KÉO HẠT GIỐNG VÀO CÂY ===================== */
+  const seed = $('#seed'), ghost = $('#ghost');
+  let drag = null;
+  function targetAt(x, y) {
+    const el = document.elementFromPoint(x, y), p = el && el.closest && el.closest('#garden [data-cat]');
+    return p ? p.dataset.cat : null;
   }
-  function setView(v) {
-    view = v;
-    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    $$('.view').forEach((s) => s.classList.toggle('on', s.id === 'view-' + v));
-    if (v === 'journal') renderJournal();
-    if (v === 'review') renderReview();
-    window.scrollTo({ top: 0 });
-  }
+  function markDrop(cat) { $$('#garden .plot').forEach((p) => p.classList.toggle('drop', p.dataset.cat === cat)); }
+  function endDrag() { ghost.hidden = true; document.body.classList.remove('dragging'); markDrop(null); }
+  seed.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, on: false }; try { seed.setPointerCapture(e.pointerId); } catch (_) { /* bỏ qua */ } });
+  seed.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 12) { drag.on = true; closePicker(); hidePeek(); ghost.hidden = false; document.body.classList.add('dragging'); }
+    if (drag.on) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; markDrop(targetAt(e.clientX, e.clientY)); }
+  });
+  seed.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.on) { const cat = targetAt(e.clientX, e.clientY); endDrag(); if (cat) addEntry(cat, '', pickedDay); }
+    else if ($('#picker').hidden) openPicker(); else closePicker();
+  });
+  seed.addEventListener('pointercancel', () => { drag = null; endDrag(); });
+  seed.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if ($('#picker').hidden) openPicker(); else closePicker(); } });
 
   /* ===================== SỰ KIỆN ===================== */
   document.addEventListener('click', (ev) => {
     const el = ev.target;
-    const tab = el.closest('.tabs button'); if (tab) return setView(tab.dataset.view);
+    if (el.tagName === 'DIALOG') return el.close();
+    const close = el.closest('[data-close]'); if (close) return close.closest('dialog').close();
+    if (el.closest('[data-peek-close]')) return hidePeek();
+    const act = el.closest('[data-act]');
+    if (act) {
+      const e = entries.find((x) => x.id === act.dataset.id);
+      if (act.dataset.act === 'undo') {
+        entries = entries.filter((x) => x.id !== act.dataset.id); save(); recallId = null; renderAll();
+        showPeek(`<div class="pk-h"><p class="pk-msg">${esc(t('undone'))}</p></div>`, 2200);
+      } else if (e) {
+        clearTimeout(peekTimer);
+        const box = act.closest('.pk-act');
+        box.outerHTML = `<form class="pk-note" data-id="${e.id}"><input maxlength="160" autocomplete="off" placeholder="${esc(t('add.note'))}"><button>${esc(t('notesave'))}</button></form>`;
+        setTimeout(() => { const i = $('.pk-note input'); if (i) i.focus(); }, 30);
+      }
+      return;
+    }
     const plot = el.closest('#garden [data-cat]'); if (plot) return showPlant(plot.dataset.cat);
-    const chip = el.closest('#chips .chip'); if (chip) return openAdd(chip.dataset.cat);
-    const add = el.closest('[data-add]'); if (add) return openAdd(add.dataset.add);
-    const cat = el.closest('#catGrid .cat');
-    if (cat) { pickedCat = cat.dataset.cat; buildCatGrid(); $('#addSave').disabled = false; $('#note').focus(); return; }
-    const when = el.closest('#when button');
-    if (when) { pickedDay = +when.dataset.d; $$('#when button').forEach((b) => b.classList.toggle('on', b === when)); return; }
+    const pk = el.closest('[data-pick]'); if (pk) { closePicker(); return addEntry(pk.dataset.pick, '', pickedDay); }
+    const when = el.closest('#when button'); if (when) return setDay(+when.dataset.d);
+    if (el.closest('#pkHeavy')) { closePicker(); return openHeavy(); }
     const seg = el.closest('#seg button');
     if (seg) { period = +seg.dataset.p; $$('#seg button').forEach((b) => b.classList.toggle('on', b === seg)); return renderReview(); }
     const del = el.closest('[data-del]');
-    if (del) { if (confirm(t('j.del'))) { entries = entries.filter((e) => e.id !== del.dataset.del); save(); renderAll(); } return; }
+    if (del) { if (confirm(t('j.del'))) { entries = entries.filter((e) => e.id !== del.dataset.del); save(); recallId = null; renderAll(); } return; }
     if (el.closest('#recallAgain')) return renderRecall(true);
-    // bấm ra ngoài hộp thoại để đóng
-    if (el.tagName === 'DIALOG') el.close();
+    if (!el.closest('#picker') && !el.closest('#seed')) closePicker();
   });
-  $('#btnAdd').onclick = () => openAdd(null);
-  $('#btnHeavy').onclick = openHeavy;
-  $('#addCancel').onclick = () => $('#dlgAdd').close();
-  $('#addForm').addEventListener('submit', (ev) => {
+  document.addEventListener('submit', (ev) => {
+    const f = ev.target.closest('.pk-note'); if (!f) return;
     ev.preventDefault();
-    if (!pickedCat) return;
-    const note = $('#note').value;
-    $('#dlgAdd').close();
-    addEntry(pickedCat, note, pickedDay);
+    const e = entries.find((x) => x.id === f.dataset.id);
+    if (e) { e.note = f.querySelector('input').value.trim().slice(0, 160); save(); }
+    hidePeek();
   });
-  $('#replyOk').onclick = () => { $('#dlgReply').close(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  $('#heavyClose').onclick = () => $('#dlgHeavy').close();
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePicker(); hidePeek(); } });
+
+  $('#btnJournal').onclick = () => { renderJournal(); $('#dlgJournal').showModal(); };
+  $('#btnReview').onclick = () => { renderReview(); $('#dlgReview').showModal(); };
+  $('#btnRecall').onclick = () => { renderRecall(true); $('#dlgRecall').showModal(); };
   $('#heavyAdd').onclick = () => { $('#dlgHeavy').close(); addEntry('ordinary', '', 0); };
-  $('#btnLang').onclick = () => { lang = lang === 'vi' ? 'en' : 'vi'; localStorage.setItem(LS_LANG, lang); applyLang(); renderAll(); $('#plantInfo').hidden = true; };
+  $('#btnLang').onclick = () => { lang = lang === 'vi' ? 'en' : 'vi'; localStorage.setItem(LS_LANG, lang); applyLang(); renderAll(); hidePeek(); };
   $('#btnSettings').onclick = () => { $('#setMsg').textContent = ''; $('#dlgSettings').showModal(); };
-  $('#setClose').onclick = () => $('#dlgSettings').close();
 
   $('#btnExport').onclick = () => {
     const blob = new Blob([JSON.stringify({ app: 'vuon-nho', version: 1, entries }, null, 2)], { type: 'application/json' });
@@ -461,15 +497,16 @@
   };
   $('#btnReset').onclick = () => {
     if (!confirm(t('set.confirmReset'))) return;
-    entries = []; save(); recallId = null; renderAll(); $('#plantInfo').hidden = true;
+    entries = []; save(); recallId = null; renderAll(); hidePeek();
     $('#setMsg').textContent = t('set.resetDone');
   };
 
   /* ===================== KHỞI ĐỘNG ===================== */
   applyLang();
-  renderAll();
+  fit();
+  if (window.ResizeObserver) new ResizeObserver(fit).observe($('#scene')); else window.addEventListener('resize', fit);
   // cập nhật bầu trời theo giờ khi để app mở lâu
-  setInterval(() => { if (view === 'garden' && !document.querySelector('dialog[open]')) renderGarden(); }, 15 * 60 * 1000);
+  setInterval(() => { if (!document.querySelector('dialog[open]')) renderGarden(); }, 15 * 60 * 1000);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => { });
   }

@@ -12,82 +12,66 @@
 </head>
 <body>
 <div class="app">
+  <div class="scene" id="scene"><svg id="garden" viewBox="0 0 400 620" preserveAspectRatio="xMidYMid slice" role="img"></svg></div>
+
   <header class="top">
-    <div class="brand">
+    <div class="pill title">
       <h1 data-i18n="app.title">Vườn Nhỏ</h1>
-      <p data-i18n="app.sub">Mỗi việc nhỏ bạn làm, vườn đều nhớ giúp.</p>
+      <small id="sub"></small>
     </div>
     <div class="top-btns">
-      <button class="icon-btn" id="btnLang" aria-label="Language">VI</button>
-      <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙</button>
+      <button class="round" id="btnLang" aria-label="Language">VI</button>
+      <button class="round" id="btnSettings" aria-label="Settings">⋯</button>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-view="garden" class="on" data-i18n="nav.garden">Khu vườn</button>
-    <button role="tab" data-view="journal" data-i18n="nav.journal">Sổ vườn</button>
-    <button role="tab" data-view="review" data-i18n="nav.review">Nhìn lại</button>
-  </nav>
+  <div class="hello pill"><span id="greeting"></span><button id="btnRecall" class="spark" aria-label="Recall" hidden>✦</button></div>
 
-  <main>
-    <!-- KHU VƯỜN -->
-    <section id="view-garden" class="view on">
-      <p id="greeting" class="greeting"></p>
-      <div class="scene"><svg id="garden" viewBox="0 0 720 470" role="img" aria-label="Khu vườn"></svg></div>
-      <p id="total" class="total"></p>
+  <div class="peek" id="peek" hidden></div>
 
-      <div id="plantInfo" class="card plant-info" hidden></div>
-
-      <div class="chips" id="chips"></div>
-
-      <button class="primary" id="btnAdd" data-i18n="btn.add">Ghi nhận hôm nay</button>
-      <button class="link" id="btnHeavy" data-i18n="btn.heavy">Hôm nay mình thấy nặng nề</button>
-
-      <div id="recall" class="card recall" hidden></div>
-    </section>
-
-    <!-- SỔ VƯỜN -->
-    <section id="view-journal" class="view">
-      <div id="journalList"></div>
-    </section>
-
-    <!-- NHÌN LẠI -->
-    <section id="view-review" class="view">
-      <div class="seg" id="seg">
-        <button data-p="7" data-i18n="rv.p7">7 ngày</button>
-        <button data-p="30" class="on" data-i18n="rv.p30">30 ngày</button>
-        <button data-p="365" data-i18n="rv.p365">Năm nay</button>
+  <div class="picker" id="picker" hidden>
+    <div class="pk-grid" id="pkGrid"></div>
+    <div class="pk-foot">
+      <div class="when" id="when">
+        <button type="button" data-d="0" class="on" data-i18n="add.today">Hôm nay</button>
+        <button type="button" data-d="1" data-i18n="add.yesterday">Hôm qua</button>
       </div>
-      <div id="reviewBody"></div>
-    </section>
-  </main>
+      <button type="button" class="linkbtn" id="pkHeavy" data-i18n="pk.heavy">Hôm nay thấy nặng nề?</button>
+    </div>
+  </div>
 
-  <footer class="foot" data-i18n="foot">Dữ liệu chỉ nằm trên máy bạn, không gửi đi đâu.</footer>
+  <nav class="bar">
+    <button class="tab" id="btnJournal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/></svg><span data-i18n="j.title">Sổ vườn</span></button>
+    <button class="seed" id="seed" aria-label="Plant a seed"><svg viewBox="0 0 24 24"><path d="M12 2.5c4.8 3.2 7 7.6 5.3 11.9-1.2 3-4 4.8-5.3 7.1-1.3-2.3-4.1-4.1-5.3-7.1C5 10.100 7.200 5.700 12 2.500z" fill="#fff"/><path d="M12 8.500v9" stroke="#4f7a4a" stroke-width="1.400" stroke-linecap="round" fill="none"/></svg></button>
+    <button class="tab" id="btnReview"><svg viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20V9"/></svg><span data-i18n="rv.title">Nhìn lại</span></button>
+  </nav>
 </div>
+<div class="ghost" id="ghost" hidden>🌰</div>
 
-<!-- Ghi nhận -->
-<dialog id="dlgAdd" class="sheet">
-  <form method="dialog" id="addForm">
-    <h2 data-i18n="add.title">Hôm nay có điều gì đáng nhớ?</h2>
-    <div class="cat-grid" id="catGrid"></div>
-    <input id="note" type="text" maxlength="160" autocomplete="off" data-i18n-ph="add.note" placeholder="Thêm một dòng nếu bạn muốn (không bắt buộc)">
-    <div class="when" id="when">
-      <button type="button" data-d="0" class="on" data-i18n="add.today">Hôm nay</button>
-      <button type="button" data-d="1" data-i18n="add.yesterday">Hôm qua</button>
-    </div>
-    <div class="row">
-      <button type="button" class="ghost" id="addCancel" data-i18n="add.cancel">Để sau</button>
-      <button type="submit" class="primary small" id="addSave" disabled data-i18n="add.save">Gieo vào vườn</button>
-    </div>
-  </form>
+<!-- Sổ vườn -->
+<dialog id="dlgJournal" class="sheet tall">
+  <div class="sh-h"><h2 data-i18n="j.title">Sổ vườn</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="sh-b" id="journalList"></div>
 </dialog>
 
-<!-- Lời đáp -->
-<dialog id="dlgReply" class="sheet center">
-  <div class="reply-ico" id="replyIco">🌱</div>
-  <p class="reply-msg" id="replyMsg"></p>
-  <p class="reply-mile" id="replyMile"></p>
-  <button class="primary small" id="replyOk" data-i18n="reply.ok">Xem vườn</button>
+<!-- Nhìn lại -->
+<dialog id="dlgReview" class="sheet tall">
+  <div class="sh-h"><h2 data-i18n="rv.title">Nhìn lại</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="sh-b">
+    <div class="seg" id="seg">
+      <button data-p="7" data-i18n="rv.p7">7 ngày</button>
+      <button data-p="30" class="on" data-i18n="rv.p30">30 ngày</button>
+      <button data-p="365" data-i18n="rv.p365">Năm nay</button>
+    </div>
+    <div id="reviewBody"></div>
+  </div>
+</dialog>
+
+<!-- Nhớ lại một điều -->
+<dialog id="dlgRecall" class="sheet center">
+  <h2 data-i18n="rc.lbl">Điều bạn đã làm</h2>
+  <div id="recallText" class="recall-text"></div>
+  <div class="row"><button class="ghost" id="recallAgain" data-i18n="rc.again">Xem điều khác</button><button class="primary small" data-close data-i18n="heavy.close">Đóng</button></div>
 </dialog>
 
 <!-- Ngày nặng nề -->
@@ -96,15 +80,15 @@
   <p id="heavyBody" class="reply-msg"></p>
   <div id="heavyRecall" class="recall-text"></div>
   <div class="row">
-    <button class="ghost" id="heavyClose" data-i18n="heavy.close">Đóng</button>
+    <button class="ghost" data-close data-i18n="heavy.close">Đóng</button>
     <button class="primary small" id="heavyAdd" data-i18n="heavy.add">Ghi lại: hôm nay mình vẫn có mặt</button>
   </div>
 </dialog>
 
 <!-- Cài đặt -->
 <dialog id="dlgSettings" class="sheet">
-  <h2 data-i18n="set.title">Cài đặt</h2>
-  <p class="muted" data-i18n="set.privacy">Mọi thứ nằm trong trình duyệt trên máy này. Hãy sao lưu thỉnh thoảng để không mất vườn khi đổi máy.</p>
+  <div class="sh-h"><h2 data-i18n="set.title">Cài đặt</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p class="muted" data-i18n="set.privacy">Mọi thứ nằm trong trình duyệt trên máy này.</p>
   <div class="col">
     <button class="ghost wide" id="btnExport" data-i18n="set.export">Sao lưu (tải file)</button>
     <button class="ghost wide" id="btnImport" data-i18n="set.import">Khôi phục từ file</button>
@@ -112,7 +96,6 @@
     <button class="ghost wide danger" id="btnReset" data-i18n="set.reset">Xoá toàn bộ vườn</button>
   </div>
   <p id="setMsg" class="muted"></p>
-  <div class="row"><button class="primary small" id="setClose" data-i18n="set.close">Xong</button></div>
 </dialog>
 
 <script src="garden.js"></script>
