@@ -176,12 +176,22 @@
     const pill = n > 0
       ? `<g transform="translate(0 17)"><rect x="-13" y="-8" width="26" height="15" rx="7.5" fill="#fffdf4" opacity=".88"/><text x="0" y="3" text-anchor="middle" font-size="10" font-weight="700" fill="#4a5a42">${n}</text></g>` : '';
     const sway = (2.6 + rs() * 2).toFixed(1), delay = (-rs() * 5).toFixed(1);
-    const hh = 46 + g * 160, hw = 38 + g * 30;
     return `<g class="plot" data-cat="${cat}" transform="translate(${p.x} ${p.y}) scale(${p.s})">` +
       glow + soil +
       `<g class="plant-in" style="animation-duration:${sway}s;animation-delay:${delay}s">${body}</g>` +
       pill +
-      `<rect class="hit" x="${-hw}" y="${-hh}" width="${hw * 2}" height="${hh + 24}" fill="transparent"/></g>`;
+      '<rect class="hit" fill="transparent"/></g>';
+  }
+
+  // Vùng chạm ôm theo hình đã vẽ: cỏ thấp thì ô thấp, để không che mất cây ở hàng phía trên.
+  function fitHits(svg) {
+    svg.querySelectorAll('.plot').forEach((plot) => {
+      const b = plot.querySelector('.plant-in').getBBox();
+      const half = Math.max(38, -b.x + 4, b.x + b.width + 4), top = Math.min(-50, b.y - 4);
+      const hit = plot.querySelector('.hit');
+      hit.setAttribute('x', f(-half)); hit.setAttribute('width', f(half * 2));
+      hit.setAttribute('y', f(top)); hit.setAttribute('height', f(24 - top));
+    });
   }
 
   function wildflowers(n, gy, H) {
@@ -246,6 +256,7 @@
     s += `<rect width="${W}" height="${H}" fill="url(#vg)" pointer-events="none"/>`;
     s += `<rect width="${W}" height="${H}" filter="url(#grain)" opacity=".16" style="mix-blend-mode:multiply" pointer-events="none"/>`;
     svg.innerHTML = s;
+    fitHits(svg);
     if (o.pop) {
       const el = svg.querySelector(`.plot[data-cat="${o.pop}"] .plant-in`);
       if (el) { el.classList.add('pop'); el.addEventListener('animationend', (e) => { if (e.animationName === 'pop') el.classList.remove('pop'); }); }

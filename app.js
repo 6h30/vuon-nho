@@ -20,8 +20,8 @@
       'heavy.body': 'Bạn không cần làm điều gì to tát. Hôm nay bạn vẫn đang ở đây, và vườn nhớ giúp bạn điều này:',
       'heavy.none': 'Bạn không cần làm điều gì to tát. Hôm nay bạn vẫn đang ở đây, thế là đủ để gieo hạt giống đầu tiên.',
       'set.title': 'Cài đặt', 'set.privacy': 'Mọi thứ nằm trong trình duyệt trên máy này. Hãy sao lưu thỉnh thoảng để không mất vườn khi đổi máy.',
-      'set.export': 'Sao lưu (tải file)', 'set.import': 'Khôi phục từ file', 'set.reset': 'Xoá toàn bộ vườn', 'set.close': 'Xong',
-      'set.exported': 'Đã tải file sao lưu.', 'set.imported': 'Đã khôi phục {n} điều mới vào vườn.', 'set.badfile': 'File này không đọc được. Bạn kiểm tra lại giúp nhé.',
+      'set.export': 'Sao lưu (tải tệp)', 'set.import': 'Khôi phục từ tệp', 'set.reset': 'Xoá toàn bộ vườn', 'set.close': 'Xong',
+      'set.exported': 'Đã tải tệp sao lưu.', 'set.imported': 'Đã khôi phục {n} điều mới vào vườn.', 'set.badfile': 'Tệp này không đọc được. Bạn kiểm tra lại giúp nhé.',
       'set.confirmReset': 'Xoá toàn bộ vườn? Việc này không hoàn lại được. Bạn nên sao lưu trước.', 'set.resetDone': 'Vườn đã được dọn sạch.',
       'foot': 'Dữ liệu chỉ nằm trên máy bạn, không gửi đi đâu.',
       'rv.p7': '7 ngày', 'rv.p30': '30 ngày', 'rv.p365': 'Năm nay',
@@ -82,8 +82,8 @@
       'j.empty': 'The journal is empty. The first thing will live here.',
       'j.del': 'Remove this from the garden?',
       'rv.empty': 'Nothing in this stretch yet. That’s fine, the garden will wait.',
-      'rv.sum': 'In {p}, you recorded {n} {things} across {d} different days.',
-      'rv.sum.7': 'the last 7 days', 'rv.sum.30': 'the last 30 days', 'rv.sum.365': 'this year',
+      'rv.sum': '{p}, you recorded {n} {things} across {d} different days.',
+      'rv.sum.7': 'In the last 7 days', 'rv.sum.30': 'In the last 30 days', 'rv.sum.365': 'This year',
       'rv.trait': 'Over this stretch, what stands out most about you is {t}.',
       'rv.heat': 'The last 12 weeks. Darker squares are days with more recorded.',
       'ago.0': 'today', 'ago.1': 'yesterday', 'ago.d': '{n} days ago', 'ago.w': '{n} weeks ago', 'ago.m': '{n} months ago', 'ago.y': '{n} years ago',
@@ -196,7 +196,11 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   function t(k, v) {
     let s = (D[lang] && D[lang][k]) || D.vi[k] || k;
-    if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]);
+    if (v) for (const x in v) {
+      // Tiếng Anh: số 1 đi với danh từ số ít (sửa trên câu mẫu, không đụng ghi chú của người dùng).
+      if (lang === 'en' && v[x] === 1) s = s.replace(new RegExp('(\\{' + x + '\\} (?:more |different |new )?(?:day|week|month|year|time|thing))s\\b'), '$1').replace('{' + x + '} entries', '{' + x + '} entry');
+      s = s.split('{' + x + '}').join(v[x]);
+    }
     return s;
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -272,7 +276,7 @@
     if (ms) peekTimer = setTimeout(hidePeek, ms);
   }
   function hidePeek() { $('#peek').hidden = true; clearTimeout(peekTimer); }
-  function openPicker() { hidePeek(); $('#picker').hidden = false; }
+  function openPicker() { hidePeek(); setDay(0); $('#picker').hidden = false; }
   function closePicker() { $('#picker').hidden = true; }
   function setDay(d) { pickedDay = d; $$('#when button').forEach((b) => b.classList.toggle('on', +b.dataset.d === d)); }
 
@@ -415,7 +419,7 @@
   seed.addEventListener('pointerup', (e) => {
     if (!drag) return;
     const d = drag; drag = null;
-    if (d.on) { const cat = targetAt(e.clientX, e.clientY); endDrag(); if (cat) addEntry(cat, '', pickedDay); }
+    if (d.on) { const cat = targetAt(e.clientX, e.clientY); endDrag(); if (cat) addEntry(cat, '', 0); }
     else if ($('#picker').hidden) openPicker(); else closePicker();
   });
   seed.addEventListener('pointercancel', () => { drag = null; endDrag(); });
@@ -424,7 +428,12 @@
   /* ===================== SỰ KIỆN ===================== */
   document.addEventListener('click', (ev) => {
     const el = ev.target;
-    if (el.tagName === 'DIALOG') return el.close();
+    if (el.tagName === 'DIALOG') {
+      // Chỉ đóng khi chạm ra ngoài hộp, không đóng khi chạm vào phần lề bên trong.
+      const r = el.getBoundingClientRect();
+      if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) el.close();
+      return;
+    }
     const close = el.closest('[data-close]'); if (close) return close.closest('dialog').close();
     if (el.closest('[data-peek-close]')) return hidePeek();
     const act = el.closest('[data-act]');

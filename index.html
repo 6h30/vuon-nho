@@ -46,7 +46,7 @@
     <button class="tab" id="btnReview"><svg viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20V9"/></svg><span data-i18n="rv.title">Nhìn lại</span></button>
   </nav>
 </div>
-<div class="ghost" id="ghost" hidden>🌰</div>
+<div class="drag-seed" id="ghost" hidden>🌰</div>
 
 <!-- Sổ vườn -->
 <dialog id="dlgJournal" class="sheet tall">
@@ -90,8 +90,8 @@
   <div class="sh-h"><h2 data-i18n="set.title">Cài đặt</h2><button class="x" data-close aria-label="Close">×</button></div>
   <p class="muted" data-i18n="set.privacy">Mọi thứ nằm trong trình duyệt trên máy này.</p>
   <div class="col">
-    <button class="ghost wide" id="btnExport" data-i18n="set.export">Sao lưu (tải file)</button>
-    <button class="ghost wide" id="btnImport" data-i18n="set.import">Khôi phục từ file</button>
+    <button class="ghost wide" id="btnExport" data-i18n="set.export">Sao lưu (tải tệp)</button>
+    <button class="ghost wide" id="btnImport" data-i18n="set.import">Khôi phục từ tệp</button>
     <input type="file" id="fileImport" accept="application/json,.json" hidden>
     <button class="ghost wide danger" id="btnReset" data-i18n="set.reset">Xoá toàn bộ vườn</button>
   </div>
