@@ -3,15 +3,17 @@
 
   const LS = 'vuonnho.v1', LS_LANG = 'vuonnho.lang';
   const CATS = ['thanks', 'help', 'calm', 'move', 'hard', 'self', 'ordinary', 'other'];
-  const ICON = { thanks: '🌸', help: '🍎', calm: '🎋', move: '🌳', hard: '🌲', self: '💜', ordinary: '🌱', other: '🌼' };
-  const COLOR = { thanks: '#e76f91', help: '#e4572e', calm: '#7fb069', move: '#6b8e3d', hard: '#2c6e49', self: '#8e6bbf', ordinary: '#a3c585', other: '#f2b134' };
+  const ICON = (k) => window.ART.icon(k);
+  const P = window.ART.PAL;
+  const COLOR = { thanks: P.san, help: P.cam, calm: P.oliu, move: P.ngoc, hard: P.la, self: P.tim, ordinary: P.xanh, other: P.vang };
   const DAY = 86400000;
 
   /* ===================== NỘI DUNG SONG NGỮ ===================== */
   const D = {
     vi: {
       'app.title': 'Vườn Nhỏ', 'app.sub': 'Mỗi việc nhỏ bạn làm, vườn đều nhớ giúp.',
-      'nav.garden': 'Khu vườn', 'nav.journal': 'Sổ vườn', 'nav.review': 'Nhìn lại',
+      'nav.garden': 'Khu vườn', 'nav.journal': 'Sổ vườn', 'nav.review': 'Nhìn lại', 'nav.love': 'Lời thương', 'nav.share': 'Chia sẻ',
+      'love.entry': 'Lời thương gửi {to}', 'love.sent': 'Lời thương đã được giữ lại, vườn vừa nở thêm một bông hoa trái tim.', 'love.recall': '{ago}, bạn đã gửi lời thương cho {to}{note}.', 'share.one': 'Chia sẻ', 'share.week': 'Chia sẻ 7 ngày qua',
       'btn.add': 'Ghi nhận hôm nay', 'btn.heavy': 'Hôm nay mình thấy nặng nề',
       'add.title': 'Hôm nay có điều gì đáng nhớ?', 'add.note': 'Thêm một dòng nếu bạn muốn (không bắt buộc)',
       'add.today': 'Hôm nay', 'add.yesterday': 'Hôm qua', 'add.cancel': 'Để sau', 'add.save': 'Gieo vào vườn',
@@ -53,7 +55,8 @@
     },
     en: {
       'app.title': 'Little Garden', 'app.sub': 'Every small thing you do, the garden remembers for you.',
-      'nav.garden': 'Garden', 'nav.journal': 'Journal', 'nav.review': 'Look back',
+      'nav.garden': 'Garden', 'nav.journal': 'Journal', 'nav.review': 'Look back', 'nav.love': 'Send love', 'nav.share': 'Share',
+      'love.entry': 'Love to {to}', 'love.sent': 'Your words are kept, and a heart-shaped flower just bloomed.', 'love.recall': '{ago}, you sent some love to {to}{note}.', 'share.one': 'Share', 'share.week': 'Share my last 7 days',
       'btn.add': 'Record today', 'btn.heavy': 'Today feels heavy',
       'add.title': 'Is there something worth remembering today?', 'add.note': 'Add a line if you like (optional)',
       'add.today': 'Today', 'add.yesterday': 'Yesterday', 'add.cancel': 'Later', 'add.save': 'Plant it',
@@ -222,6 +225,10 @@
     return t('ago.y', { n: Math.floor(d / 365) });
   }
   function counts() { const c = {}; CATS.forEach((k) => (c[k] = 0)); entries.forEach((e) => c[e.cat]++); return c; }
+  function loveCount() { return entries.filter((e) => e.to).length; }
+  // tên hiện trong sổ: lời thương thì ghi người nhận, còn lại là tên loại việc
+  const nameOf = (e) => (e.to ? t('love.entry', { to: e.to }) : catText(e.cat).nm);
+  const iconOf = (e) => (e.to ? window.ART.pic('love') : ICON(e.cat));
   function stage(n) { let s = STAGES[0][1]; for (const [m, name] of STAGES) if (n >= m) s = name; return s[lang]; }
 
   /* ===================== NGÔN NGỮ ===================== */
@@ -232,12 +239,13 @@
     $('#btnLang').textContent = lang === 'vi' ? 'VI' : 'EN';
     $('#garden').setAttribute('aria-label', t('app.title'));
     document.title = lang === 'vi' ? 'Vườn Nhỏ · Little Garden' : 'Little Garden · Vườn Nhỏ';
-    $('#pkGrid').innerHTML = CATS.map((k) => `<button class="pk" data-pick="${k}"><span class="ico">${ICON[k]}</span><span>${esc(catText(k).nm)}</span></button>`).join('');
+    $('#pkGrid').innerHTML = CATS.map((k) => `<button class="pk c-${k}" data-pick="${k}">${ICON(k)}<span>${esc(catText(k).nm)}</span></button>`).join('');
   }
 
   /* ===================== KHU VƯỜN ===================== */
   function renderGarden() {
     const c = counts(), total = entries.length, hour = new Date().getHours();
+    c.love = loveCount();
     const recent = {};
     entries.forEach((e) => { if (Date.now() - e.ts < DAY) recent[e.cat] = true; });
     Garden.render($('#garden'), { H, counts: c, recent, hour, total, pop });
@@ -283,7 +291,7 @@
   function showPlant(cat) {
     const c = counts()[cat], info = catText(cat);
     const mine = entries.filter((e) => e.cat === cat).sort((a, b) => b.ts - a.ts);
-    let h = `<div class="pk-h"><span class="pk-ico">${ICON[cat]}</span><p class="pk-msg"><b>${esc(info.plant)}</b>`;
+    let h = `<div class="pk-h"><span class="pk-ico c-${cat}">${ICON(cat)}</span><p class="pk-msg"><b>${esc(info.plant)}</b>`;
     if (!c) h += `<br><span class="pk-sub">${esc(t('pi.empty'))}</span>`;
     else {
       const age = dayDiff(mine[mine.length - 1].ts);
@@ -299,6 +307,7 @@
   function recallText(e) {
     const info = catText(e.cat), later = entries.filter((x) => x.cat === e.cat && x.ts > e.ts).length;
     const note = e.note ? `: “${e.note}”` : '';
+    if (e.to) return t('love.recall', { ago: cap(ago(e.ts)), to: e.to, note });
     let s = t('rc.main', { ago: cap(ago(e.ts)), phrase: info.phrase, note });
     if (later > 0) s += t('rc.since', { k: later });
     return s;
@@ -318,9 +327,10 @@
   }
 
   /* ===================== GHI NHẬN ===================== */
-  function addEntry(cat, note, daysAgo) {
+  function addEntry(cat, note, daysAgo, to) {
     const ts = Date.now() - (daysAgo || 0) * DAY;
-    const entry = { id: ts.toString(36) + Math.random().toString(36).slice(2, 6), ts, cat, note: (note || '').trim() };
+    const entry = { id: ts.toString(36) + Math.random().toString(36).slice(2, 6), ts, cat, note: (note || '').trim().slice(0, 200) };
+    if (to) entry.to = to;
     entries.push(entry); save();
     const n = counts()[cat], total = entries.length, info = catText(cat);
     const pool = REPLY[lang][cat];
@@ -332,9 +342,9 @@
     pop = cat; recallId = null; setDay(0);
     renderGarden();
     showPeek(
-      `<div class="pk-h"><span class="pk-ico">${ICON[cat]}</span><p class="pk-msg">${esc(msg)}</p><button class="x" data-peek-close aria-label="Close">×</button></div>` +
-      (mile.length ? `<p class="pk-mile">${esc(mile.join(' '))}</p>` : '') +
-      `<div class="pk-act"><button data-act="note" data-id="${entry.id}">${esc(t('addnote'))}</button><button data-act="undo" data-id="${entry.id}">${esc(t('undo'))}</button></div>`,
+      `<div class="pk-h"><span class="pk-ico c-${cat}">${iconOf(entry)}</span><p class="pk-msg">${esc(to ? t('love.sent') : msg)}</p><button class="x" data-peek-close aria-label="Close">×</button></div>` +
+      (mile.length && !to ? `<p class="pk-mile">${esc(mile.join(' '))}</p>` : '') +
+      `<div class="pk-act">${to ? '' : `<button data-act="note" data-id="${entry.id}">${esc(t('addnote'))}</button><button data-share="one" data-id="${entry.id}">${esc(t('share.one'))}</button>`}<button data-act="undo" data-id="${entry.id}">${esc(t('undo'))}</button></div>`,
       9000);
   }
 
@@ -354,7 +364,7 @@
   /* ===================== SỔ VƯỜN ===================== */
   function renderJournal() {
     const box = $('#journalList');
-    if (!entries.length) { box.innerHTML = `<div class="empty">${esc(t('j.empty'))}</div>`; return; }
+    if (!entries.length) { box.innerHTML = `<div class="empty">${window.ART.pic('journal')}${esc(t('j.empty'))}</div>`; return; }
     const sorted = entries.slice().sort((a, b) => b.ts - a.ts);
     let h = '', cur = '';
     for (const e of sorted) {
@@ -366,7 +376,7 @@
         h += `<div class="day">${esc(label)}</div>`;
       }
       const tm = new Date(e.ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-      h += `<div class="entry"><span class="ico">${ICON[e.cat]}</span><div class="body"><div class="nm">${esc(catText(e.cat).nm)} <span class="tm">· ${tm}</span></div>${e.note ? `<div class="nt">${esc(e.note)}</div>` : ''}</div><button class="del" data-del="${e.id}" aria-label="Delete">×</button></div>`;
+      h += `<div class="entry c-${e.to ? 'thanks' : e.cat}">${iconOf(e)}<div class="body"><div class="nm">${esc(nameOf(e))} <span class="tm">· ${tm}</span></div>${e.note ? `<div class="nt">${esc(e.note)}</div>` : ''}</div><button class="shr" data-share="one" data-id="${e.id}" aria-label="${esc(t('share.one'))}">${window.ART.pic('send')}</button><button class="del" data-del="${e.id}" aria-label="Delete">×</button></div>`;
     }
     box.innerHTML = h;
   }
@@ -377,15 +387,16 @@
     const from = period === 365 ? new Date(new Date().getFullYear(), 0, 1).getTime() : startOfDay(Date.now() - (period - 1) * DAY);
     const list = entries.filter((e) => e.ts >= from);
     let h = '';
-    if (!list.length) h += `<div class="empty">${esc(t('rv.empty'))}</div>`;
+    if (!list.length) h += `<div class="empty">${window.ART.pic('jar')}${esc(t('rv.empty'))}</div>`;
     else {
       const days = new Set(list.map((e) => startOfDay(e.ts))).size;
       const c = {}; CATS.forEach((k) => (c[k] = 0)); list.forEach((e) => c[e.cat]++);
       const max = Math.max(...Object.values(c)), top = CATS.slice().sort((a, b) => c[b] - c[a])[0];
       const sum = t('rv.sum', { p: t('rv.sum.' + period), n: list.length, d: days, things: things(list.length) });
       h += `<div class="card"><p class="big">${esc(sum)}</p>`;
-      h += CATS.filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a]).map((k) => `<div class="bar-r"><span class="l">${ICON[k]} ${esc(catText(k).nm)}</span><span class="track"><span class="fill" style="width:${Math.max(6, (c[k] / max) * 100)}%;background:${COLOR[k]}"></span></span><span class="v">${c[k]}</span></div>`).join('');
-      h += `</div><div class="card"><p class="big">${esc(t('rv.trait', { t: catText(top).trait }))}</p></div>`;
+      h += CATS.filter((k) => c[k] > 0).sort((a, b) => c[b] - c[a]).map((k) => `<div class="bar-r"><span class="l">${ICON(k)} ${esc(catText(k).nm)}</span><span class="track"><span class="fill" style="width:${Math.max(6, (c[k] / max) * 100)}%;background:${COLOR[k]}"></span></span><span class="v">${c[k]}</span></div>`).join('');
+      h += `</div><div class="card trait">${ICON(top)}<p class="big">${esc(t('rv.trait', { t: catText(top).trait }))}</p></div>`;
+      h += `<button class="ghost wide share-week" data-share="week">${window.ART.pic('send')}${esc(t('share.week'))}</button>`;
     }
     const today = startOfDay(Date.now()), dow = (new Date(today).getDay() + 6) % 7;
     const startGrid = today - dow * DAY - 11 * 7 * DAY, per = {};
@@ -496,7 +507,7 @@
         if (!Array.isArray(list)) throw new Error('bad');
         const have = new Set(entries.map((e) => e.id));
         let added = 0;
-        list.filter(valid).forEach((e) => { if (!have.has(e.id)) { entries.push({ id: e.id, ts: e.ts, cat: e.cat, note: String(e.note || '').slice(0, 160) }); added++; } });
+        list.filter(valid).forEach((e) => { if (!have.has(e.id)) { const x = { id: e.id, ts: e.ts, cat: e.cat, note: String(e.note || '').slice(0, 200) }; if (e.to) x.to = String(e.to).slice(0, 30); entries.push(x); added++; } });
         save(); renderAll();
         $('#setMsg').textContent = t('set.imported', { n: added });
       } catch (e) { $('#setMsg').textContent = t('set.badfile'); }
@@ -510,9 +521,18 @@
     $('#setMsg').textContent = t('set.resetDone');
   };
 
+  /* ===================== CHO share.js ===================== */
+  window.VN = {
+    lang: () => lang, cat: catText, entries: () => entries, counts: () => Object.assign(counts(), { love: loveCount() }), dayDiff,
+    addLove: (to, words) => addEntry('other', words, 0, to)
+  };
+
   /* ===================== KHỞI ĐỘNG ===================== */
+  $$('[data-pic]').forEach((el) => { el.innerHTML = window.ART.pic(el.dataset.pic); });
   applyLang();
   fit();
+  // phông chữ tải xong thì vẽ lại để đo đúng vùng chạm của cây
+  if (document.fonts) document.fonts.ready.then(renderGarden);
   if (window.ResizeObserver) new ResizeObserver(fit).observe($('#scene')); else window.addEventListener('resize', fit);
   // cập nhật bầu trời theo giờ khi để app mở lâu
   setInterval(() => { if (!document.querySelector('dialog[open]')) renderGarden(); }, 15 * 60 * 1000);

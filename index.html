@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#4f7a4a">
+<meta name="theme-color" content="#12756f">
 <title>Vườn Nhỏ · Little Garden</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -41,12 +41,14 @@
   </div>
 
   <nav class="bar">
-    <button class="tab" id="btnJournal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/></svg><span data-i18n="j.title">Sổ vườn</span></button>
-    <button class="seed" id="seed" aria-label="Plant a seed"><svg viewBox="0 0 24 24"><path d="M12 2.5c4.8 3.2 7 7.6 5.3 11.9-1.2 3-4 4.8-5.3 7.1-1.3-2.3-4.1-4.1-5.3-7.1C5 10.100 7.200 5.700 12 2.500z" fill="#fff"/><path d="M12 8.500v9" stroke="#4f7a4a" stroke-width="1.400" stroke-linecap="round" fill="none"/></svg></button>
-    <button class="tab" id="btnReview"><svg viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20V9"/></svg><span data-i18n="rv.title">Nhìn lại</span></button>
+    <button class="tab" id="btnJournal"><span data-pic="journal"></span><span data-i18n="j.title">Sổ vườn</span></button>
+    <button class="tab" id="btnReview"><span data-pic="jar"></span><span data-i18n="rv.title">Nhìn lại</span></button>
+    <button class="seed" id="seed" aria-label="Plant a seed"><span data-pic="seed"></span></button>
+    <button class="tab" id="btnLove"><span data-pic="love"></span><span data-i18n="nav.love">Lời thương</span></button>
+    <button class="tab" id="btnShare"><span data-pic="send"></span><span data-i18n="nav.share">Chia sẻ</span></button>
   </nav>
 </div>
-<div class="drag-seed" id="ghost" hidden>🌰</div>
+<div class="drag-seed" id="ghost" data-pic="seed" hidden></div>
 
 <!-- Sổ vườn -->
 <dialog id="dlgJournal" class="sheet tall">
@@ -69,6 +71,7 @@
 
 <!-- Nhớ lại một điều -->
 <dialog id="dlgRecall" class="sheet center">
+  <div class="hero" data-pic="jar"></div>
   <h2 data-i18n="rc.lbl">Điều bạn đã làm</h2>
   <div id="recallText" class="recall-text"></div>
   <div class="row"><button class="ghost" id="recallAgain" data-i18n="rc.again">Xem điều khác</button><button class="primary small" data-close data-i18n="heavy.close">Đóng</button></div>
@@ -76,12 +79,53 @@
 
 <!-- Ngày nặng nề -->
 <dialog id="dlgHeavy" class="sheet center">
+  <div class="hero" data-pic="rain"></div>
   <h2 data-i18n="heavy.title">Ngày nặng nề cũng là một ngày bạn đã đi qua.</h2>
   <p id="heavyBody" class="reply-msg"></p>
   <div id="heavyRecall" class="recall-text"></div>
   <div class="row">
     <button class="ghost" data-close data-i18n="heavy.close">Đóng</button>
     <button class="primary small" id="heavyAdd" data-i18n="heavy.add">Ghi lại: hôm nay mình vẫn có mặt</button>
+  </div>
+</dialog>
+
+<!-- Nói lời yêu thương -->
+<dialog id="dlgLove" class="sheet tall">
+  <div class="sh-h"><h2 id="loveTitle"></h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="sh-b">
+    <p class="lbl" id="loveWhoLbl"></p>
+    <div class="chips" id="loveWho"></div>
+    <input id="loveName" class="field" maxlength="30" autocomplete="off">
+    <p class="lbl" id="loveWordsLbl"></p>
+    <div class="ideas" id="loveIdeas"></div>
+    <textarea id="loveText" class="field" maxlength="200" rows="3"></textarea>
+    <p class="lbl" id="loveCardLbl"></p>
+    <div class="swatches" id="loveArt"></div>
+    <div class="swatches" id="loveBg"></div>
+    <canvas id="loveCanvas" class="preview" width="1080" height="1350"></canvas>
+  </div>
+  <div class="sh-f">
+    <p class="muted" id="loveMsg" role="status"></p>
+    <div class="row"><button class="ghost" id="loveCopy"></button><button class="primary small" id="loveSend"></button></div>
+  </div>
+</dialog>
+
+<!-- Chia sẻ -->
+<dialog id="dlgShare" class="sheet tall">
+  <div class="sh-h"><h2 id="shareTitle"></h2><button class="x" data-close aria-label="Close">×</button></div>
+  <div class="sh-b">
+    <div class="seg" id="shareKinds"></div>
+    <div id="shareOne" hidden>
+      <label class="lbl" id="shareWhichLbl" for="shareWhich"></label>
+      <select id="shareWhich" class="field"></select>
+      <label class="check" id="shareNoteRow"><input type="checkbox" id="shareNote" checked><span id="shareNoteLbl"></span></label>
+    </div>
+    <div class="empty" id="shareEmpty" hidden></div>
+    <canvas id="shareCanvas" class="preview" width="1080" height="1350"></canvas>
+  </div>
+  <div class="sh-f">
+    <p class="muted" id="shareMsg" role="status"></p>
+    <div class="row"><button class="primary small" id="shareSend"></button></div>
   </div>
 </dialog>
 
@@ -98,7 +142,10 @@
   <p id="setMsg" class="muted"></p>
 </dialog>
 
+<script src="draw.js"></script>
+<script src="art.js"></script>
 <script src="garden.js"></script>
 <script src="app.js"></script>
+<script src="share.js"></script>
 </body>
 </html>
